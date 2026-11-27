@@ -67,3 +67,4 @@ venv-*/
 .venv-*/
 *.tmp
 /tmp/
+*_SIMULATED/

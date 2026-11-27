@@ -10,7 +10,13 @@ _Last updated: 2026-11-28 ~01:30 IST. Branch `phase3-experiments`. Newer commits
 | P6: analysis | **Done** (both blocks, 0 problems; M4 fronts 55/60; two §12 items observed and stated) | `MAIN-RESULTS.md`, `results/main_analysis/` |
 | P7: prototype | Done | `07_src/app/` |
 | P9: demo script | Done; the main-study slide is filled with M3 | `DEMO-SCRIPT.md` |
-| Remaining | Slides/poster (P9), report and final package (P10) | — |
+| P8: physical rig | **Software ready, hardware pending purchase.** Firmware (compiled and protocol-tested on host stand-ins), laptop protocol, simulator (labelled SIMULATED, never data), build guide. | `09_hardware/RIG-BUILD.md`, `09_hardware/firmware/`, `07_src/testbed/` |
+| Remaining | Buy, build and run the rig (29–30 Nov); slides/poster (P9); report and final package (P10) | — |
+
+**Decision change, 28 Nov (Sarthak):** hardware is in scope after all, and buying parts is approved (this replaces D5's
+no-procurement default). Only an ESP32 is in hand; the shopping list is in `RIG-BUILD.md` §1. If parts arrive too late
+for the 1 Dec demo, the demo stays software-only and the measurements go into the 7 Dec report. No measurement is ever
+simulated.
 
 The Windows check on your PC (27 Nov) differed from the Linux smoke results. The differences were in by-product columns
 (sum of completion times, A's energy cost) plus one lost proof on a 12 × 4 instance. All official results come from this
