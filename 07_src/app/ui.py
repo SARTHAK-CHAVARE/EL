@@ -30,6 +30,12 @@ EXAMPLES = sorted((ROOT / "examples").glob("*.json"))
 
 st.set_page_config(page_title="EL Tariff Opti", layout="wide")
 
+view = st.sidebar.radio("View", ["Scheduler", "Study dashboard"], horizontal=True, key="view")
+if view == "Study dashboard":
+    from app import dashboard
+    dashboard.render()
+    st.stop()
+
 
 @st.cache_resource(show_spinner=False, max_entries=16)
 def _analyse(instance_json: str):
@@ -44,9 +50,13 @@ def _show(fig):
 # ------------------------------------------------------------------------------------------------ sidebar
 with st.sidebar:
     st.header("1 · Shop and shift")
-    source = st.radio("Instance", ["Example", "Generate", "Upload JSON"], horizontal=True)
+    sources = ["Example", "Generate", "Upload JSON"] + (["From study"] if "study_instance" in st.session_state else [])
+    source = st.radio("Instance", sources, horizontal=True, key="source")
     raw = None
-    if source == "Example":
+    if source == "From study":
+        raw = st.session_state["study_instance"]
+        st.caption(f"{raw['name']} (opened from the study dashboard)")
+    elif source == "Example":
         names = {json.loads(p.read_text(encoding="utf-8")).get("name", p.stem): p for p in EXAMPLES}
         default = next((i for i, p in enumerate(names.values()) if p.stem == "benchmark"), 0)
         pick = st.selectbox("Example", list(names), index=default)

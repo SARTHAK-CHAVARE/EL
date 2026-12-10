@@ -106,5 +106,5 @@ def test_streamlit_app_runs_headless():
     assert not at.exception
     labels = {m.label: m.value for m in at.metric}
     assert labels["Peak demand"] == "27 kW" and labels["Break-even demand charge"] == "INR 12.70/kW"
-    at.sidebar.radio[2].set_value("fixed").run()
+    next(r for r in at.sidebar.radio if r.label == "Contract demand").set_value("fixed").run()
     assert not at.exception and any(m.label == "Best monthly saving, CD fixed" for m in at.metric)

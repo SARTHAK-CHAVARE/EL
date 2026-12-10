@@ -173,7 +173,7 @@ pip install -r requirements.txt            # exact pins; full lock: requirements
 python -m pytest -q                        # automated tests
 python 07_src/scripts/reproduce_benchmark.py
 python 07_src/app/cli.py solve --instance examples/shop_8x3_kerc.json --out out/   # schedules, bills, charts
-streamlit run 07_src/app/ui.py             # interactive demo
+streamlit run 07_src/app/ui.py             # interactive demo; sidebar "View" -> Study dashboard (all stored results)
 ```
 Monthly bills from the tool are **partial estimates** (demand charge plus the energy of the scheduled shift only).
 
