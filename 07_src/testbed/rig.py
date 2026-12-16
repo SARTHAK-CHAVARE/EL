@@ -31,7 +31,8 @@ def parse_slot(line: str) -> Dict:
 
 
 class SerialRig:
-    """The real rig over USB serial (pyserial). Opening the port resets most ESP32 boards, hence the wait."""
+    """The real rig over USB serial (pyserial). Opening the port resets the Arduino Uno and most ESP32 boards, hence
+    the wait (and one retry if the board is still starting)."""
     simulated = False
 
     def __init__(self, port: str, baud: int = 115200, open_wait_s: float = 2.5):
@@ -39,7 +40,12 @@ class SerialRig:
         self.ser = serial.Serial(port, baud, timeout=1)
         time.sleep(open_wait_s)
         self.ser.reset_input_buffer()
-        self.version = self.ping()
+        try:
+            self.version = self.ping()
+        except RigError:                                 # board still in its bootloader / setup: give it a moment
+            time.sleep(2.0)
+            self.ser.reset_input_buffer()
+            self.version = self.ping()
 
     def _send(self, line: str) -> None:
         self.ser.write((line + "\n").encode("ascii"))
@@ -108,10 +114,20 @@ class SimulatedRig:
     version = "SIMULATED (no hardware)"
 
     def __init__(self, load_ohm: Sequence[float] = (82.0, 47.0, 33.0), volts: float = 12.0, noise: float = 0.005,
-                 jitter_us: int = 300, seed: int = 0):
+                 jitter_us: int = 300, seed: int = 0, per_load: bool = False):
         self.load_ohm, self.volts, self.noise, self.jitter_us = list(load_ohm), volts, noise, jitter_us
         self.rng = random.Random(seed)
         self.mask = 0
+        self.per_load = per_load               # True: one simulated sensor per load (like uno_scheduler)
+        self.shunt = 0.1
+        self.sat = 0
+
+    def _sat(self, mask: int, n: int) -> int:
+        """Simulated clipped samples: a per-load sensor clips when its load exceeds 81.92 mV / shunt."""
+        if not self.per_load:
+            return 0
+        over = any(self.volts / r > 0.08192 / self.shunt for i, r in enumerate(self.load_ohm) if (mask >> i) & 1)
+        return n if over else 0
 
     def _power(self, mask: int) -> float:
         return sum(self.volts ** 2 / r for i, r in enumerate(self.load_ohm) if (mask >> i) & 1)
@@ -121,10 +137,13 @@ class SimulatedRig:
         return [max(0.0, p * (1 + self.rng.gauss(0, self.noise))) for _ in range(max(1, int(ms / 8.8)))]
 
     def info(self) -> str:
-        return "INFO SIMULATED"
+        if not self.per_load:
+            return "INFO SIMULATED"
+        n = len(self.load_ohm)
+        return f"INFO SIMULATED ina=ok n_ina={n} loads={n} sensors=perload sat={self.sat}"
 
     def set_shunt(self, ohm: float) -> None:
-        pass
+        self.shunt = ohm
 
     def set_mask(self, mask: int) -> None:
         self.mask = mask
@@ -134,13 +153,16 @@ class SimulatedRig:
 
     def measure(self, ms: int) -> Dict:
         s = self._samples(self.mask, ms)
+        self.sat = self._sat(self.mask, len(s))
         return dict(n=len(s), avg_w=sum(s) / len(s), avg_v=self.volts, avg_a=sum(s) / len(s) / self.volts,
                     max_w=max(s), min_w=min(s), simulated=True)
 
     def run(self, slot_ms: int, masks: Sequence[int]) -> Dict:
         slots = []
+        self.sat = 0
         for k, m in enumerate(masks):
             s = self._samples(m, slot_ms)
+            self.sat += self._sat(m, len(s))
             slots.append(dict(slot=k, mask=m, n=len(s), avg_w=sum(s) / len(s), max_w=max(s), min_w=min(s),
                               avg_v=self.volts, avg_a=sum(s) / len(s) / self.volts,
                               start_us=k * slot_ms * 1000 + (self.rng.randint(0, self.jitter_us) if k else 80),

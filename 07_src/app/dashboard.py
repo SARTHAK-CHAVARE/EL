@@ -213,6 +213,12 @@ def _rig():
         st.error("SIMULATED: software dry run without hardware. These numbers are NOT measurements.")
     m = s["meta"]
     pr = s["peak_reduction_C_vs_B"]
+    clipped = sum(r.get("sat", 0) for r in s["runs"])
+    if clipped:
+        st.warning(f"{clipped} sensor samples were clipped at the INA226's full scale in this run: the measured peaks "
+                   "are understated. Lower the supply voltage or use a larger load resistor (RIG-BUILD.md).")
+    if m.get("per_load_sensors"):
+        st.caption(f"Rig: {m.get('loads', '?')} loads, one INA226 per load (firmware: {m.get('firmware', '?')})")
     c = st.columns(4)
     c[0].metric("Peak cut, predicted", f"{pr['predicted_pct']:.1f} %")
     c[1].metric("Peak cut, measured", f"{pr['measured_pct']:.1f} %",

@@ -86,3 +86,58 @@ def test_current_near_ina226_limit_is_refused(tmp_path, monkeypatch):
     monkeypatch.setattr(run_physical, "SimulatedRig", lambda: rig.SimulatedRig(volts=12.7))   # 0.83 A all on
     with pytest.raises(rig.RigError, match="too close to the INA226 limit"):
         run_physical.main(["--simulate", "--slot-ms", "50", "--repeats", "1", "--out", str(tmp_path / "y_SIMULATED")])
+
+
+def test_two_load_uno_rig_dry_run(tmp_path):
+    """The team's build (uno_scheduler: 2 loads, one INA226 each): default shop follows the INFO line."""
+    out = tmp_path / "uno_SIMULATED"
+    assert run_physical.main(["--simulate", "--sim-loads", "15.1,22.1", "--slot-ms", "50", "--repeats", "1",
+                              "--out", str(out)]) == 0
+    s = json.loads((out / "summary.json").read_text(encoding="utf-8"))
+    assert s["meta"]["instance_source"] == "examples/rig_2loads.json" and s["meta"]["loads"] == 2
+    assert s["meta"]["per_load_sensors"] is True and all(r["sat"] == 0 for r in s["runs"])
+    masks = json.loads((out / "schedules.json").read_text(encoding="utf-8"))["masks"]
+    assert set(masks["C"]) <= {0, 1, 2} and 3 in masks["B"]          # C never runs both loads together
+    assert s["peak_reduction_C_vs_B"]["predicted_pct"] > 30
+
+
+def test_two_load_rig_refuses_clipping_and_wrong_shop(tmp_path):
+    import rig
+    with pytest.raises(rig.RigError, match="measuring range"):          # 12 V / 14 ohm = 0.86 A > 0.8192 A
+        run_physical.main(["--simulate", "--sim-loads", "14,22", "--slot-ms", "50", "--repeats", "1",
+                           "--out", str(tmp_path / "a_SIMULATED")])
+    with pytest.raises(rig.RigError, match="drives 2 loads"):
+        run_physical.main(["--simulate", "--sim-loads", "15.1,22.1", "--instance",
+                           str(ROOT / "examples/shop_8x3_three_options.json"), "--out", str(tmp_path / "b_SIMULATED")])
+
+
+def test_rig_2loads_shop_has_a_peak_trade_off():
+    from app.core import analyse, choose, kerc_rho_paise
+    from app.io import load_instance
+    from model.billing import BillingAssumptions
+    an = analyse(load_instance(json.loads((ROOT / "examples/rig_2loads.json").read_text(encoding="utf-8"))))
+    assert an.front.complete and len(an.front.points) >= 2
+    rec = choose(an, kerc_rho_paise(BillingAssumptions(26)))
+    assert rec.proven_optimal and rec.metrics.peak_w < an.b_metrics.peak_w
+
+
+@pytest.mark.skipif(shutil.which("g++") is None, reason="no C++ compiler")
+def test_uno_firmware_compiles_and_speaks_the_protocol(tmp_path):
+    exe = tmp_path / "uno"
+    subprocess.run(["g++", "-std=c++17", "-O1", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter",
+                    "-Wno-unused-function", "-I", str(FW / "host_test_uno" / "stub"), "-x", "c++",
+                    str(FW / "uno_scheduler" / "uno_scheduler.ino"), "-x", "none",
+                    str(FW / "host_test_uno" / "harness.cpp"), "-o", str(exe)], check=True)
+    out = subprocess.run([str(exe)], check=True, capture_output=True, text=True, timeout=120).stdout.splitlines()
+    assert out[0] == "READY uno_scheduler v1 ina=ok n_ina=2 loads=2" and "PONG uno_scheduler v1" in out
+    assert "I2C 0x26 0x27 0x44 0x45" in out
+    info = run_physical.rig_info(type("R", (), {"info": lambda self: next(x for x in out if x.startswith("INFO"))})())
+    assert info["loads"] == "2" and info["sensors"] == "perload" and info["sat"] == "0"
+    ms = [parse_measure(x) for x in out if x.startswith("M ")]
+    assert [round(m["avg_w"], 1) for m in ms[:3]] == [9.5, 6.5, 16.0]
+    slots = [parse_slot(x) for x in out if x.startswith("S ")]
+    assert [s["mask"] for s in slots] == [1, 2, 3, 0] and slots[3]["avg_w"] == 0
+    assert all(abs(s["start_us"] - k * 1_000_000) < 1000 for k, s in enumerate(slots))
+    assert "pins after run: 0 0" in out and "ERR unknown command" in out and "ERR bad mask list" in out
+    assert out.count("INFO shunt=0.1000 slot_ms=1000 n=4 ina=ok n_ina=2 loads=2 sensors=perload sat=35") == 1
+    assert ms[3]["avg_a"] == pytest.approx(0.8192, abs=1e-3)              # 12.6 V on 15 ohm: clipped and flagged

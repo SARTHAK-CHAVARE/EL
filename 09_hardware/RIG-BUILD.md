@@ -9,6 +9,10 @@ prediction.
 **What it does not show.** It does not validate industrial savings: it is a 12 V, watt-scale check that the model's power
 aggregation and the schedule timing hold physically.
 
+**Two builds.** Sections 1–7 describe the original design (ESP32, three loads, one INA226 on the common line). The team
+built a different one (Arduino Uno, two loads, one INA226 per load); section 8 covers it. The laptop scripts and the
+dashboard work with both.
+
 **Data rule.** Only rig measurements are results. The software's `--simulate` mode exists for testing and is always
 labelled SIMULATED.
 
@@ -112,3 +116,72 @@ python 07_src/testbed/plot_physical.py results/physical/<run folder printed abov
   * maximum instantaneous sample (inrush is reported separately; the model ignores it);
   * the measured vs predicted peak reduction of C vs B.
 * **Not claimed:** industrial savings, tariff measurements, or anything from `--simulate`.
+
+## 8. The team's build: Arduino Uno, two loads, one INA226 per load
+This is the circuit in the team's `Smart_Energy_Circuit.pdf`. The ESP32 on the breadboard is not part of it; lift it
+out.
+
+| Machine in the model | Uno pin | Switch | Load | Sensor | Display |
+|---|---|---|---|---|---|
+| 1 (bit 0 of the mask) | D5 | IRF520 module #1 | 15 Ω 25 W | INA226 #1, address 0x45 | LCD 0x27 |
+| 2 (bit 1 of the mask) | D6 | IRF520 module #2 | 22 Ω 25 W | INA226 #2, address 0x44 | LCD 0x26 |
+
+12 V adapter → fuse → both modules' VIN. Each module's V+ → its INA226 IN+ → IN− (VBS tied to IN−) → its resistor →
+the module's V−. All grounds common. Uno on USB; 5 V, GND, A4 (SDA) and A5 (SCL) go to all four I2C boards.
+
+### 8.1 Flash
+1. Arduino IDE → Board **"Arduino Uno"** and its COM port.
+2. Open `09_hardware/firmware/uno_scheduler/uno_scheduler.ino` and upload.
+   * It needs only the **LiquidCrystal I2C** library, which the team's own sketch already uses.
+   * No INA226 library: the firmware reads the sensor registers directly.
+   * Without the LCD library, set `USE_LCD 0` at the top of the sketch.
+3. Serial Monitor at **115200 baud**, **"Newline"**. Expect `READY uno_scheduler v1 ina=ok n_ina=2 loads=2`.
+
+The team's original sketch (fixed 5 s cycle at 9600 baud) cannot take schedules from the laptop. Flash it back afterwards
+if you want its stand-alone display.
+
+### 8.2 First checks by hand (12 V adapter plugged in)
+| Type | Expect |
+|---|---|
+| `SCAN` | `I2C 0x26 0x27 0x44 0x45` (a missing address = that board's wiring or address jumpers) |
+| `SET 1`, then `MEASURE 2000` | about 9.5 W, 0.79 A (15 Ω on) |
+| `SET 2`, then `MEASURE 2000` | about 6.5 W, 0.54 A (22 Ω) |
+| `SET 3`, then `MEASURE 2000` | about 16 W (both) |
+| `INFO` | ends in `sat=0` (no clipped readings) |
+| `OFF` | `OK OFF` |
+
+Expect about 225 samples in 2 s. These figures are for a 12.0 V adapter; yours will differ a little, and the calibration
+uses what is measured.
+
+Close the Serial Monitor before the next step.
+
+### 8.3 Run
+```powershell
+python 07_src/testbed/run_physical.py --port COM5 --slot-ms 2000 --repeats 1   # live demo, about 4 minutes
+python 07_src/testbed/run_physical.py --port COM5                              # full protocol, about 50 minutes
+python 07_src/testbed/plot_physical.py results/physical/<run folder printed above>
+```
+* **Shop.** The script reads the firmware's INFO line, sees two loads and uses `examples/rig_2loads.json`: 6 jobs on 2
+  machines under the KERC-shaped tariff.
+* **Current check.** Each load is checked against its own sensor. The script stops if any reading was clipped.
+* **What the model predicts.** In the software dry run (`--simulate --sim-loads 15.1,22.1`, not a measurement):
+  * the energy-only schedule B runs both loads together (about 16 W);
+  * the peak-aware schedule C never does (peak about 9.5 W);
+  * the predicted peak cut is about 40 %.
+
+  Your predicted figure comes from your calibration; the measured one from the rig.
+* **Dashboard.** `python -m streamlit run 07_src/app/ui.py` → sidebar "View" → Study dashboard → Rig tab.
+* **LCDs.** During a run each display shows its load's state and the slot number. Live volts and watts return after
+  30 s without commands. The firmware never updates the displays while the laptop is talking to it, so the serial link
+  stays reliable.
+
+### 8.4 Cautions and troubleshooting
+| Symptom | Fix |
+|---|---|
+| The resistors get very hot | Expected: 9.5 W and 6.5 W. Aluminium 25 W resistors reach 25 W only on a heatsink. Screw them to a metal plate, keep them off plastic and wires, and don't touch them during or just after a run. |
+| "exceeded their INA226's measuring range" or `sat=` above 0 | The 15 Ω load draws 0.79 A, close to the R100 board's 0.82 A limit; an adapter above about 12.3 V pushes it over. Use an 18 Ω resistor for load 1, or an R010 board with `--shunt 0.01`. Calibration adapts automatically. |
+| `READY ... ina=err n_ina=1` | One sensor is not answering: `SCAN` shows which address is missing. |
+| "the firmware drives 2 loads but ... has 3 machines" | Leave out `--instance`, or give a 2-machine shop. |
+| A display is blank or shows blocks | Turn the contrast screw on its backpack. If `SCAN` shows 0x3F instead of 0x27, change the address at the top of the sketch. |
+| `timeout waiting for the rig` | Wrong COM port, the Serial Monitor is still open, or the sketch is not flashed. |
+
