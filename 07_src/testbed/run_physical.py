@@ -146,8 +146,8 @@ def main(argv=None) -> int:
         pred = {n: predicted_w(m, cal["load_w"], cal["idle_w"]) for n, m in masks.items()}
         meta = dict(simulated=bool(a.simulate), banner=SIM_BANNER if a.simulate else "", firmware=rig.version,
                     port=a.port, shunt_ohm=a.shunt, slot_ms=a.slot_ms, model_slot_min=inst_d["slot_minutes"],
-                    repeats=a.repeats, instance_source=str(Path(inst_path).resolve().relative_to(ROOT))
-                    if Path(inst_path).resolve().is_relative_to(ROOT) else str(inst_path), k_kw_per_w=k,
+                    repeats=a.repeats, instance_source=Path(inst_path).resolve().relative_to(ROOT).as_posix()
+                    if Path(inst_path).resolve().is_relative_to(ROOT) else Path(inst_path).as_posix(), k_kw_per_w=k,
                     firmware_info=info, per_load_sensors=per_load, loads=n_loads,
                     rho_paise=rho, choice=rec.choice, proven_optimal=rec.proven_optimal,
                     front_complete=an.front.complete, started=stamp,
