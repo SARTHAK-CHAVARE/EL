@@ -35,6 +35,24 @@ static int n_slots = 0;
 static uint8_t masks[MAX_SLOTS];
 static bool ina_ok = false;
 
+// Sample accumulator. Defined before the first function on purpose: the Arduino IDE inserts prototypes of all
+// functions above the first one, and those prototypes use this type.
+struct Acc {
+  uint32_t n;
+  double sp, sv, sa;
+  float pmax, pmin;
+  void reset() { n = 0; sp = sv = sa = 0; pmax = -1e9f; pmin = 1e9f; }
+  void add(float v, float a) {
+    float p = v * a;
+    n++; sp += p; sv += v; sa += a;
+    if (p > pmax) pmax = p;
+    if (p < pmin) pmin = p;
+  }
+  float avgP() const { return n ? (float)(sp / n) : NAN; }
+  float avgV() const { return n ? (float)(sv / n) : NAN; }
+  float avgA() const { return n ? (float)(sa / n) : NAN; }
+};
+
 // ------------------------------------------------------------------ INA226
 static bool inaWrite(uint8_t reg, uint16_t v) {
   Wire.beginTransmission(INA_ADDR);
@@ -74,22 +92,6 @@ static bool inaSample(float &volts, float &amps) {
 static void setMask(uint8_t m) {
   for (int i = 0; i < N_LOADS; i++) digitalWrite(LOAD_PINS[i], (((m >> i) & 1) != ACTIVE_LOW) ? HIGH : LOW);
 }
-
-struct Acc {
-  uint32_t n;
-  double sp, sv, sa;
-  float pmax, pmin;
-  void reset() { n = 0; sp = sv = sa = 0; pmax = -1e9f; pmin = 1e9f; }
-  void add(float v, float a) {
-    float p = v * a;
-    n++; sp += p; sv += v; sa += a;
-    if (p > pmax) pmax = p;
-    if (p < pmin) pmin = p;
-  }
-  float avgP() const { return n ? (float)(sp / n) : NAN; }
-  float avgV() const { return n ? (float)(sv / n) : NAN; }
-  float avgA() const { return n ? (float)(sa / n) : NAN; }
-};
 
 static void sampleInto(Acc &acc) {
   if (!inaReady()) return;

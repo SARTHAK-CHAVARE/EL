@@ -141,3 +141,29 @@ def test_uno_firmware_compiles_and_speaks_the_protocol(tmp_path):
     assert "pins after run: 0 0" in out and "ERR unknown command" in out and "ERR bad mask list" in out
     assert out.count("INFO shunt=0.1000 slot_ms=1000 n=4 ina=ok n_ina=2 loads=2 sensors=perload sat=35") == 1
     assert ms[3]["avg_a"] == pytest.approx(0.8192, abs=1e-3)              # 12.6 V on 15 ohm: clipped and flagged
+
+
+def _arduino_ide_preprocess(ino: Path) -> str:
+    """What the Arduino IDE does before compiling a sketch: prototypes of every top-level function go just above the
+    first function definition. Types used in those prototypes must therefore be defined before that point."""
+    import re
+    lines = ino.read_text(encoding="utf-8").splitlines(keepends=True)
+    sig = re.compile(r"^((?:static\s+)?(?:const\s+)?[A-Za-z_][\w:<>]*[\s*&]+)(\w+)\s*\(([^)]*)\)\s*(?:const\s*)?\{")
+    protos, first = [], None
+    for i, line in enumerate(lines):
+        m = sig.match(line)
+        if m and m.group(2) not in ("if", "for", "while", "switch"):
+            first = i if first is None else first
+            protos.append(f"{m.group(1)}{m.group(2)}({m.group(3)});\n")
+    return "".join(["#include <Arduino.h>\n"] + lines[:first] + protos + lines[first:])
+
+
+@pytest.mark.skipif(shutil.which("g++") is None, reason="no C++ compiler")
+@pytest.mark.parametrize("sketch,stub", [("uno_scheduler", "host_test_uno"), ("esp32_scheduler", "host_test")])
+def test_firmware_survives_arduino_ide_prototypes(tmp_path, sketch, stub):
+    """Regression: the IDE's auto-prototypes broke the Uno build ('Acc' was not declared in this scope)."""
+    src = tmp_path / f"{sketch}.cpp"
+    src.write_text(_arduino_ide_preprocess(FW / sketch / f"{sketch}.ino"), encoding="utf-8")
+    r = subprocess.run(["g++", "-std=c++17", "-fsyntax-only", "-I", str(FW / stub / "stub"), str(src)],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[:2000]

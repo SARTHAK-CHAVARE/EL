@@ -47,6 +47,22 @@ static unsigned long sat_count = 0;
 static float last_w[N_LOADS] = {0, 0};
 static float last_v = 0;
 
+// Sample accumulator. Defined before the first function on purpose: the Arduino IDE inserts prototypes of all
+// functions above the first one, and those prototypes use this type.
+struct Acc {
+  uint32_t n;
+  double sp, sv, sa;
+  double spl[N_LOADS];
+  float pmax, pmin;
+  void reset() {
+    n = 0; sp = sv = sa = 0; pmax = -1e9f; pmin = 1e9f;
+    for (uint8_t i = 0; i < N_LOADS; i++) spl[i] = 0;
+  }
+  float avgP() const { return n ? (float)(sp / n) : NAN; }
+  float avgV() const { return n ? (float)(sv / n) : NAN; }
+  float avgA() const { return n ? (float)(sa / n) : NAN; }
+};
+
 // ------------------------------------------------------------------ INA226 (registers, no extra library)
 static bool inaWrite(uint8_t addr, uint8_t reg, uint16_t v) {
   Wire.beginTransmission(addr);
@@ -83,20 +99,6 @@ static void setMask(uint8_t m) {
   for (uint8_t i = 0; i < N_LOADS; i++) digitalWrite(LOAD_PINS[i], ((m >> i) & 1) ? HIGH : LOW);
   cur_mask = m;
 }
-
-struct Acc {
-  uint32_t n;
-  double sp, sv, sa;
-  double spl[N_LOADS];
-  float pmax, pmin;
-  void reset() {
-    n = 0; sp = sv = sa = 0; pmax = -1e9f; pmin = 1e9f;
-    for (uint8_t i = 0; i < N_LOADS; i++) spl[i] = 0;
-  }
-  float avgP() const { return n ? (float)(sp / n) : NAN; }
-  float avgV() const { return n ? (float)(sv / n) : NAN; }
-  float avgA() const { return n ? (float)(sa / n) : NAN; }
-};
 
 // One sample of both sensors, taken when the first sensor has a new conversion. Returns false if none was ready.
 static bool sampleInto(Acc &acc) {
