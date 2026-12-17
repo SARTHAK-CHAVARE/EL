@@ -1,0 +1,144 @@
+{
+ "meta": {
+  "simulated": false,
+  "banner": "",
+  "firmware": "uno_scheduler v1",
+  "port": "COM5",
+  "shunt_ohm": 0.1,
+  "slot_ms": 2000,
+  "model_slot_min": 15,
+  "repeats": 1,
+  "instance_source": "examples/rig_2loads.json",
+  "k_kw_per_w": 3.7337096661788274,
+  "firmware_info": {
+   "shunt": "0.1000",
+   "slot_ms": "10000",
+   "n": "0",
+   "ina": "ok",
+   "n_ina": "2",
+   "loads": "2",
+   "sensors": "perload",
+   "sat": "0"
+  },
+  "per_load_sensors": true,
+  "loads": 2,
+  "rho_paise": 1346,
+  "choice": "front[peak=21438W]",
+  "proven_optimal": true,
+  "front_complete": true,
+  "started": "20261217-235815",
+  "model": {
+   "FCFS": {
+    "peak_w": 42289,
+    "ec_int": 6976212000,
+    "tec_int": 10391471640
+   },
+   "B": {
+    "peak_w": 42289,
+    "ec_int": 5831833200,
+    "tec_int": 9247092840
+   },
+   "C": {
+    "peak_w": 21438,
+    "ec_int": 6071606400,
+    "tec_int": 7802939280
+   }
+  }
+ },
+ "idle_w": 0.0021,
+ "load_w": [
+  5.7396,
+  5.584466666666666
+ ],
+ "raw": {
+  "idle": [
+   {
+    "n": 350,
+    "avg_w": 0.0026,
+    "avg_v": 13.2677,
+    "avg_a": 0.0002,
+    "max_w": 0.003,
+    "min_w": 0.0023,
+    "sat": 0
+   },
+   {
+    "n": 350,
+    "avg_w": 0.0019,
+    "avg_v": 13.2677,
+    "avg_a": 0.00014,
+    "max_w": 0.0027,
+    "min_w": 0.001,
+    "sat": 0
+   },
+   {
+    "n": 350,
+    "avg_w": 0.0018,
+    "avg_v": 13.2685,
+    "avg_a": 0.00014,
+    "max_w": 0.0027,
+    "min_w": 0.0007,
+    "sat": 0
+   }
+  ],
+  "loads": {
+   "0": [
+    {
+     "n": 350,
+     "avg_w": 5.5597,
+     "avg_v": 12.4466,
+     "avg_a": 0.44775,
+     "max_w": 5.698,
+     "min_w": 5.4013,
+     "sat": 0
+    },
+    {
+     "n": 350,
+     "avg_w": 5.7582,
+     "avg_v": 12.3788,
+     "avg_a": 0.46635,
+     "max_w": 5.8817,
+     "min_w": 5.6224,
+     "sat": 0
+    },
+    {
+     "n": 350,
+     "avg_w": 5.9072,
+     "avg_v": 12.4061,
+     "avg_a": 0.4774,
+     "max_w": 6.0356,
+     "min_w": 5.7546,
+     "sat": 0
+    }
+   ],
+   "1": [
+    {
+     "n": 350,
+     "avg_w": 5.5847,
+     "avg_v": 12.4378,
+     "avg_a": 0.45092,
+     "max_w": 5.5881,
+     "min_w": 5.5804,
+     "sat": 0
+    },
+    {
+     "n": 350,
+     "avg_w": 5.5622,
+     "avg_v": 12.4205,
+     "avg_a": 0.44973,
+     "max_w": 5.5787,
+     "min_w": 5.5564,
+     "sat": 0
+    },
+    {
+     "n": 350,
+     "avg_w": 5.6128,
+     "avg_v": 12.484,
+     "avg_a": 0.4515,
+     "max_w": 5.6153,
+     "min_w": 5.6096,
+     "sat": 0
+    }
+   ]
+  }
+ }
+}

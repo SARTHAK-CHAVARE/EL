@@ -31,7 +31,7 @@ LiquidCrystal_I2C lcd2(0x26, 16, 2);
 
 static const char FW_VERSION[] = "uno_scheduler v1";
 static const uint8_t N_LOADS = 2;
-static const uint8_t LOAD_PINS[N_LOADS] = {5, 6};
+static const uint8_t LOAD_PINS[N_LOADS] = {7, 8};
 static const uint8_t INA_ADDR[N_LOADS] = {0x45, 0x44};
 static const char *const LOAD_NAME[N_LOADS] = {"L1 15R", "L2 22R"};
 static const int MAX_SLOTS = 96;
